@@ -1115,6 +1115,23 @@ Module.prototype.require = function(id) {
       console.log('[Frame Fix] systemPreferences patched for Linux');
     }
 
+    // Stub macOS-only app activity APIs. Asar v1.6259.1's dispatchNavigate
+    // calls app.invalidateCurrentActivity() / app.setUserActivity() inside
+    // a `process.platform === "darwin"` branch; since we spoof darwin, this
+    // executes on Linux where those Electron methods don't exist, crashing
+    // the main process on every navigation/click.
+    const electronApp = resolveElectronApp(module);
+    if (electronApp && !global.__coworkAppActivityPatched) {
+      global.__coworkAppActivityPatched = true;
+      if (typeof electronApp.invalidateCurrentActivity !== 'function') {
+        electronApp.invalidateCurrentActivity = function() {};
+      }
+      if (typeof electronApp.setUserActivity !== 'function') {
+        electronApp.setUserActivity = function() {};
+      }
+      console.log('[Frame Fix] app activity APIs stubbed for Linux');
+    }
+
     // Patch BrowserWindow to stub macOS-only methods and handle close events
     // The asar's close handler does `if (isMac()) return;` which swallows
     // close events since we spoof darwin. We prepend a listener that forces
